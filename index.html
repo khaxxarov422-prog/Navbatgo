@@ -339,4 +339,105 @@
               <button onclick="openModal('lostModal')" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 transition">+ Qo‘shish</button>
             </div>
             <div id="lostItemsList" class="space-y-2"></div>
-   
+   <nav id="bottom-nav" class="glass fixed bottom-0 left-0 right-0 z-50 border-t border-slate-700/60">
+  <div class="max-w-[960px] mx-auto flex justify-around py-2.5 px-2">
+    <button type="button" data-nav-btn="home" onclick="navbatGoNav('home')" class="text-xs font-semibold text-sky-400">Asosiy</button>
+    <button type="button" data-nav-btn="sections" onclick="navbatGoNav('sections')" class="text-xs font-semibold text-slate-300">Bo‘limlar</button>
+    <button type="button" data-nav-btn="bookings" onclick="navbatGoNav('bookings')" class="text-xs font-semibold text-slate-300">Navbatlar</button>
+    <button type="button" data-nav-btn="sub" onclick="navbatGoNav('sub')" class="text-xs font-semibold text-emerald-400">Obuna</button>
+  </div>
+</nav>
+
+<div id="navbatgoSubModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
+  <div class="glass w-full max-w-sm rounded-2xl p-5 space-y-3 border border-slate-700">
+    <div class="flex items-center justify-between">
+      <h3 class="text-base font-bold text-white">NavbatGo Obuna</h3>
+      <button type="button" onclick="navbatGoCloseSub()" class="text-slate-400 text-sm">✕</button>
+    </div>
+    <p id="navbatgoSubStatus" class="text-xs text-slate-300">10 kunlik bepul sinov va 1–3 oylik tariflar.</p>
+    <div class="grid grid-cols-3 gap-2">
+      <button type="button" onclick="navbatGoBuy(1)" class="rounded-xl bg-slate-800 py-2 text-xs font-semibold text-white">1 oy</button>
+      <button type="button" onclick="navbatGoBuy(2)" class="rounded-xl bg-slate-800 py-2 text-xs font-semibold text-white">2 oy</button>
+      <button type="button" onclick="navbatGoBuy(3)" class="rounded-xl bg-emerald-600 py-2 text-xs font-semibold text-white">3 oy</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const API_URL = "https://YOUR-API-DOMAIN.example.com";
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) tg.ready();
+
+  function setActiveBtn(key) {
+    document.querySelectorAll("[data-nav-btn]").forEach((btn) => {
+      const active = btn.dataset.navBtn === key;
+      btn.classList.toggle("text-sky-400", active && key !== "sub");
+      btn.classList.toggle("text-slate-300", !active && key !== "sub");
+    });
+  }
+
+  window.navbatGoCloseSub = function () {
+    const m = document.getElementById("navbatgoSubModal");
+    if (m) {
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+  };
+
+  window.navbatGoBuy = function (months) {
+    const text = `Assalomu alaykum, @Barchasi_Oson_bot orqali NavbatGo uchun ${months} oylik obuna olmoqchiman.`;
+    const url = `https://t.me/Barchasi_Oson_bot?text=${encodeURIComponent(text)}`;
+    if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
+    else window.open(url, "_blank");
+  };
+
+  window.navbatGoNav = function (key) {
+    setActiveBtn(key);
+    if (key === "sub") {
+      const m = document.getElementById("navbatgoSubModal");
+      if (m) {
+        m.classList.remove("hidden");
+        m.classList.add("flex");
+      }
+      return;
+    }
+    if (typeof window.navigate === "function") {
+      try { window.navigate(key); return; } catch (_) {}
+    }
+    if (key === "home") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (key === "sections") {
+      const el = document.getElementById("dutyPlacesList") || document.body;
+      el.scrollIntoView({ behavior: "smooth" });
+    } else if (key === "bookings") {
+      const el = document.getElementById("lostItemsList") || document.body;
+      el.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+
+  async function checkSub() {
+    const statusEl = document.getElementById("navbatgoSubStatus");
+    const initData = tg && tg.initData ? tg.initData : "";
+    if (!initData || API_URL.includes("YOUR-API-DOMAIN")) return;
+    try {
+      const r = await fetch(`${API_URL}/api/subscription`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ initData })
+      });
+      const d = await r.json();
+      if (statusEl && typeof d.daysLeft === "number") {
+        statusEl.textContent = d.active
+          ? `${d.plan === "trial" ? "10 kunlik sinov" : "Obuna"} faol: ${d.daysLeft} kun qoldi.`
+          : "Obuna muddati tugagan. 1–3 oylik tarifni tanlang.";
+      }
+    } catch (_) {}
+  }
+
+  checkSub();
+})();
+</script>
+</body>
+</html>
+
