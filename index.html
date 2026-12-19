@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="uz" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NavbatGo Super-App — Telegram Mini App</title>
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            appbg: '#0f172a',
+            surface: '#1e293b',
+            surface2: '#0b1220',
+            line: '#334155'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    .glass {
+      background: rgba(30, 41, 59, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeUp 0.2s ease-out forwards; }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- Toast xabarnomalar (alert() o'rniga) -->
+  <div id="toastContainer" class="fixed top-4 right-4 left-4 sm:left-auto z-[80] flex flex-col gap-2 pointer-events-none max-w-sm ml-auto"></div>
+
+  <!-- YUQORI QISM: BREND VA GLOBAL QIDIRUV -->
+  <header class="sticky top-0 z-40 bg-appbg/90 backdrop-blur-md border-b border-line/70">
+    <div class="max-w-[960px] mx-auto px-4 py-3 flex flex-col gap-2.5">
+      <div class="flex items-center justify-between gap-3">
+        <button onclick="navigate('home')" class="flex items-center gap-2.5 text-left">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 via-sky-400 to-blue-600 flex items-center justify-center text-slate-950 font-extrabold text-xl shadow-lg shadow-emerald-500/20">
+            N
+          </div>
+          <div>
+            <h1 class="text-lg font-extrabold tracking-tight leading-none">
+              Navbat<span class="text-emerald-400">Go</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 ml-1 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/30 align-middle">MINI APP</span>
+            </h1>
+            <p id="tgGreeting" class="text-[11px] text-slate-400 mt-0.5">Chilonzor, Toshkent • Xush kelibsiz!</p>
+          </div>
+        </button>
+
+        <!-- Desktop tezkor havolalar -->
+        <div class="hidden sm:flex items-center gap-1 bg-surface/90 border border-line p-1 rounded-xl">
+          <button data-tnav="home" onclick="navigate('home')" class="tnav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Bosh sahifa</button>
+          <button data-tnav="orders" onclick="navigate('orders')" class="tnav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+            Navbatlarim <span id="topOrdersBadge" class="hidden ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-emerald-500 text-slate-950 font-bold">0</span>
+          </button>
+          <button data-tnav="reminders" onclick="navigate('reminders')" class="tnav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Eslatmalar</button>
+          <button data-tnav="admin" onclick="navigate('admin')" class="tnav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Admin / Usta</button>
+        </div>
+      </div>
+
+      <!-- Global Qidiruv -->
+      <div class="relative">
+        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+        <input
+          id="globalSearch"
+          type="text"
+          oninput="handleGlobalSearch(this.value)"
+          placeholder="Nima kerak? (sartarosh, moyka, santexnik, dori, suv, ijara...)"
+          class="w-full bg-surface2 border border-line focus:border-sky-400 focus:outline-none rounded-xl pl-10 pr-20 py-2.5 text-sm text-white placeholder-slate-400 transition"
+        />
+        <button id="clearSearchBtn" onclick="clearGlobalSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 transition">
+          Tozalash
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[960px] mx-auto px-4 pt-4 space-y-5">
+
+    <!-- GLOBAL QIDIRUV NATIJALARI -->
+    <section id="searchResultsSection" class="hidden animate-fade-up glass rounded-2xl p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+          Qidiruv natijalari
+          <span id="searchCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300">0</span>
+        </h2>
+        <button onclick="clearGlobalSearch()" class="text-xs text-slate-400 hover:text-white">Yopish ✕</button>
+      </div>
+      <div id="searchResultsList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+    </section>
+
+    <!-- ==================== BOSH SAHIFA (7 TA ASOSIY MODUL) ==================== -->
+    <section id="pageHome" class="space-y-5 animate-fade-up">
+      <div>
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Barcha bo‘limlar</h2>
+          <span id="activeModuleLabel" class="text-xs font-semibold text-emerald-400">Navbat</span>
+        </div>
+        <div id="moduleGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5"></div>
+      </div>
+
+      <!-- MODUL 1: NAVBAT -->
+      <div id="mod-navbat" class="module-panel space-y-4 animate-fade-up">
+        <div class="glass rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-white">Elektron Navbat & Band Qilish</h3>
+            <p class="text-xs text-slate-400">6 ta asosiy yo‘nalish — bo‘sh vaqtni tanlang va band qiling</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="navbatDate" class="text-xs text-slate-400">Sana:</label>
+            <input id="navbatDate" type="date" onchange="renderNavbatPlaces()" class="bg-surface2 border border-line focus:border-emerald-400 focus:outline-none rounded-xl px-3 py-2 text-xs text-white" />
+          </div>
+        </div>
+        <div id="navbatCatChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+        <div id="navbatSubChips" class="hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+        <div id="navbatPlacesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+      </div>
+
+      <!-- MODUL 2: USTA CHAQIRISH -->
+      <div id="mod-usta" class="module-panel hidden space-y-4 animate-fade-up">
+        <div class="glass rounded-2xl p-4">
+          <h3 class="text-base font-bold text-white">Usta chaqirish — Uy xizmatlari</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Santexnik, elektrik, kafelchi, texnika ta’miri, klining va yuk tashish</p>
+        </div>
+        <div id="ustaGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+      </div>
+
+      <!-- MODUL 3: YETKAZISH -->
+      <div id="mod-yetkazish" class="module-panel hidden space-y-4 animate-fade-up">
+        <div class="glass rounded-2xl p-4">
+          <h3 class="text-base font-bold text-white">Yetkazish, Dorixona & Kuryer</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Oziq-ovqat/bozorlik, dorixona, 19L suv/non va kuryer xizmatlari</p>
+        </div>
+        <div id="yetkazishGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+      </div>
+
+      <!-- MODUL 4: AVTO -->
+      <div id="mod-avto" class="module-panel hidden space-y-4 animate-fade-up">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="glass rounded-2xl p-4 space-y-3">
+            <div>
+              <h3 class="text-base font-bold text-white">🚗 Avto-eslatma</h3>
+              <p class="text-xs text-slate-400">Sug‘urta, texnik ko‘rik, tonirovka va moy almashtirish muddatlari</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select id="autoType" class="bg-surface2 border border-line rounded-xl px-3 py-2 text-xs text-white focus:border-sky-400 focus:outline-none">
+                <option value="Sug‘urta (OSAGO)">Sug‘urta (OSAGO)</option>
+                <option value="Texnik ko‘rik">Texnik ko‘rik</option>
+                <option value="Tonirovka ruxsati">Tonirovka ruxsati</option>
+                <option value="Moy almashtirish">Moy almashtirish</option>
+              </select>
+              <input id="autoDate" type="date" class="bg-surface2 border border-line rounded-xl px-3 py-2 text-xs text-white focus:border-sky-400 focus:outline-none" />
+              <button onclick="addAutoReminder()" class="py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">+ Qo‘shish</button>
+            </div>
+            <div id="autoListHome" class="space-y-2"></div>
+          </div>
+
+          <div class="space-y-4">
+            <div class="glass rounded-2xl p-4 space-y-3">
+              <h3 class="text-base font-bold text-white">🔧 Zapchast qidiruv</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input id="zapModel" type="text" placeholder="Mashina (masalan: Cobalt)" class="bg-surface2 border border-line rounded-xl px-3 py-2 text-xs text-white focus:border-sky-400 focus:outline-none" />
+                <input id="zapPart" type="text" placeholder="Qism nomi (masalan: Fara)" class="bg-surface2 border border-line rounded-xl px-3 py-2 text-xs text-white focus:border-sky-400 focus:outline-none" />
+              </div>
+              <button onclick="submitZapchast()" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition">Do‘konlardan narx so‘rash</button>
+            </div>
+
+            <div class="glass rounded-2xl p-4 space-y-2.5">
+              <h3 class="text-base font-bold text-white">🛣️ Shaharlararo poputchik</h3>
+              <div id="poputchikList" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODUL 5: MOLIYA (FAQAT KALKULYATOR & KOMMUNAL/JARIMA ESLATMALARI) -->
+      <div id="mod-moliya" class="module-panel hidden space-y-4 animate-fade-up">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Valyuta va Foiz Kalkulyatori -->
+          <div class="glass rounded-2xl p-4 space-y-4">
+            <div>
+              <h3 class="text-base font-bold text-white">💱 Valyuta kalkulyatori</h3>
+              <p class="text-xs text-slate-400">Kurs: 1 USD = 12 850 so‘m (o‘zgartirish mumkin)</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label class="text-[11px] text-slate-400">USD</label>
+                <input id="calcUsd" type="number" value="100" oninput="calcCurrency('usd')" class="w-full mt-1 bg-surface2 border border-line rounded-xl px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400">UZS (so‘m)</label>
+                <input id="calcUzs" type="number" value="1285000" oninput="calcCurrency('uzs')" class="w-full mt-1 bg-surface2 border border-line rounded-xl px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400">Kurs</label>
+                <input id="calcRate" type="number" value="12850" oninput="calcCurrency('usd')" class="w-full mt-1 bg-surface2 border border-line rounded-xl px-3 py-2 text-sm text-white focus:border-sky-400 focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="border-t border-line/70 pt-3 space-y-2.5">
+              <h4 class="text-sm font-bold text-white">📊 Foiz, ustama va oylik to‘lov</h4>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="text-[11px] text-slate-400">Summa</label>
+                  <input id="pctBase" type="number" value="1000000" oninput="calcPercent()" class="w-full mt-1 bg-surface2 border border-line rounded-xl px-2.5 py-2 text-xs text-white" />
+                </div>
+                <div>
+                  <label class="text-[11px] text-slate-400">Foiz (%)</label>
+                  <input id="pctRate" type="number" value="15" oninput="calcPercent()" class="w-full mt-1 bg-surface2 border border-line rounded-xl px-2.5 py-2 text-xs text-white" />
+                </div>
+                <div>
+                  <label class="text-[11px] text-slate-400">Oy soni</label>
+                  <input id="pctMonths" type="number" value="12" min="1" oninput="calcPercent()" class="w-full mt-1 bg-surface2 border border-line rounded-xl px-2.5 py-2 text-xs text-white" />
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="p-2 rounded-xl bg-surface2 border border-line">
+                  <div class="text-[10px] text-slate-400">Ustama (+)</div>
+                  <div id="pctPlus" class="text-xs font-bold text-emerald-400 mt-0.5">1 150 000</div>
+                </div>
+                <div class="p-2 rounded-xl bg-surface2 border border-line">
+                  <div class="text-[10px] text-slate-400">Chegirma (-)</div>
+                  <div id="pctMinus" class="text-xs font-bold text-rose-400 mt-0.5">850 000</div>
+                </div>
+                <div class="p-2 rounded-xl bg-surface2 border border-line">
+                  <div class="text-[10px] text-slate-400">Oyiga</div>
+                  <div id="pctMonthly" class="text-xs font-bold text-sky-400 mt-0.5">95 833</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kommunal va jarima eslatmalari -->
+          <div class="glass rounded-2xl p-4 space-y-3">
+            <div>
+              <h3 class="text-base font-bold text-white">💡 Kommunal & jarima eslatmalari</h3>
+              <p class="text-xs text-slate-400">Svet, gaz, suv, internet va jarima to‘lov muddatlari</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select id="utilType" class="bg-surface2 border border-line rounded-xl px-3 py-2 text-xs text-white">
+                <option value="Elektr energiya (Svet)">Elektr energiya (Svet)</option>
+                <option value="Tabiiy gaz">Tabiiy gaz</option>
+                <option value="Ichimlik suvi">Ichimlik suvi</option>
+                <option value="Internet / Wi-Fi">Internet / Wi-Fi</option>
+                <option value="Avto-jarima">Avto-jarima</option>
+                <option value="Chiqindi to‘lovi">Chiqindi to‘lovi</option>
+              </select>
+              <input id="utilDate" type="date" class="bg-surface2 border border-line rounded-xl px-3 py-2 text-xs text-white" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="utilAmount" type="number" placeholder="Summa (so‘m)" class="sm:col-span-2 bg-surface2 border border-line rounded-xl px-3 py-2 text-xs text-white" />
+              <button onclick="addUtilReminder()" class="py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">+ Eslatma</button>
+            </div>
+            <div id="utilListHome" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODUL 6: ISH & IJARA -->
+      <div id="mod-ish" class="module-panel hidden space-y-4 animate-fade-up">
+        <div class="glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-white">💼 Ish, Usta-shogird, Kurslar & Maklersiz Ijara</h3>
+            <p class="text-xs text-slate-400">Mahalliy e’lonlar doskasi</p>
+          </div>
+          <button onclick="openModal('listingModal')" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">+ Yangi e’lon</button>
+        </div>
+        <div id="ishFilterChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar"></div>
+        <div id="ishListingsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+      </div>
+
+      <!-- MODUL 7: TEZKOR -->
+      <div id="mod-tezkor" class="module-panel hidden space-y-4 animate-fade-up">
+        <div class="glass rounded-2xl p-4">
+          <h3 class="text-base font-bold text-white mb-2.5">🚨 Favqulodda raqamlar</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <a href="tel:101" class="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-center hover:bg-rose-500/25 transition">
+              <div class="text-lg font-extrabold text-rose-300">101</div>
+              <div class="text-[11px] text-slate-300">O‘t o‘chirish</div>
+            </a>
+            <a href="tel:102" class="p-3 rounded-xl bg-sky-500/15 border border-sky-500/40 text-center hover:bg-sky-500/25 transition">
+              <div class="text-lg font-extrabold text-sky-300">102</div>
+              <div class="text-[11px] text-slate-300">Ichki ishlar</div>
+            </a>
+            <a href="tel:103" class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-center hover:bg-emerald-500/25 transition">
+              <div class="text-lg font-extrabold text-emerald-300">103</div>
+              <div class="text-[11px] text-slate-300">Tez yordam</div>
+            </a>
+            <a href="tel:104" class="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-center hover:bg-amber-500/25 transition">
+              <div class="text-lg font-extrabold text-amber-300">104</div>
+              <div class="text-[11px] text-slate-300">Gaz xizmati</div>
+            </a>
+            <a href="tel:1050" class="p-3 rounded-xl bg-purple-500/15 border border-purple-500/40 text-center hover:bg-purple-500/25 transition col-span-2 sm:col-span-1">
+              <div class="text-lg font-extrabold text-purple-300">1050</div>
+              <div class="text-[11px] text-slate-300">FVV Qutqaruv</div>
+            </a>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="glass rounded-2xl p-4 space-y-2.5">
+            <h3 class="text-base font-bold text-white">🏥 24/7 Navbatchi dorixona & klinikalar</h3>
+            <div id="dutyPlacesList" class="space-y-2"></div>
+          </div>
+
+          <div class="glass rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-white">🪪 Yo‘qolgan hujjat / buyumlar</h3>
+              <button onclick="openModal('lostModal')" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 transition">+ Qo‘shish</button>
+            </div>
+            <div id="lostItemsList" class="space-y-2"></div>
+   
